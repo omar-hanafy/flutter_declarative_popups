@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 // Exercise the SDK's native Cupertino sheet alongside the standalone family.
 // ignore: deprecated_member_use
@@ -24,12 +26,31 @@ void main() {
             valueListenable: scopeAllowsPop,
             builder: (_, value, _) => PopScope<void>(
               canPop: value,
-              child: ListView.builder(
-                key: listKey,
-                controller: controller,
-                itemCount: 50,
-                itemExtent: 40,
-                itemBuilder: (_, index) => Text('Item $index'),
+              child: Column(
+                children: [
+                  GestureDetector(
+                    key: const ValueKey('stationary button'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                    child: const SizedBox(
+                      height: 50,
+                      width: 160,
+                      child: Text('Action'),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      key: listKey,
+                      controller: controller,
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      itemCount: 50,
+                      itemExtent: 40,
+                      itemBuilder: (_, index) => Text('Item $index'),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -71,8 +92,57 @@ void main() {
           } else {
             pages.value = sheet(allowed);
           }
-          await tester.pumpAndSettle();
+          // PopScope refreshes the owning route after the first frame.
+          await tester.pump();
+          await tester.pump();
         }
+
+        // Neither an old fling nor animateTo admits the next finger, even if
+        // another contact is stationary on the sheet.
+        final position = tester.widget<ListView>(list).controller!.position;
+        position.jumpTo(200);
+        await tester.pumpAndSettle();
+        final stationary = await tester.startGesture(
+          useScope
+              ? bounds.bottomCenter - const Offset(0, 40)
+              : tester.getCenter(
+                  find.byKey(const ValueKey('stationary button')),
+                ),
+          pointer: 30,
+        );
+        if (useScope) {
+          unawaited(
+            position.animateTo(
+              100,
+              duration: const Duration(seconds: 2),
+              curve: Curves.linear,
+            ),
+          );
+        } else {
+          await tester.flingFrom(
+            start,
+            const Offset(0, 105),
+            1300,
+            pointer: 31,
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 8));
+        expect(position.isScrollingNotifier.value, isTrue);
+        await allowPop(false);
+        expect(route.popDisposition, RoutePopDisposition.doNotPop);
+        final second = await tester.startGesture(start, pointer: 32);
+        await second.moveBy(const Offset(0, 35));
+        await second.moveBy(longDrag);
+        await second.moveBy(longDrag);
+        await second.up();
+        await stationary.up();
+        await tester.pumpAndSettle();
+        expect(list, findsOneWidget);
+        expect(route.animation!.value, 1);
+        expect(navigator.userGestureInProgress, isFalse);
+        await allowPop(true);
+        tester.widget<ListView>(list).controller!.jumpTo(0);
+        await tester.pumpAndSettle();
 
         final gesture = await tester.startGesture(start);
         await gesture.moveBy(const Offset(0, 30));

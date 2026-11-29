@@ -457,22 +457,23 @@ class _PopupConfig {
     child: _Counter(key: const ValueKey('counter'), label: label),
   );
 
+  void _recordPop(bool didPop, String? result) => onPop?.call(didPop);
+
   Page<String> page() {
     const key = ValueKey('popup');
-    void onPopInvoked(bool didPop, String? result) => onPop?.call(didPop);
     switch (kind) {
       case _PopupKind.dialog:
         return DialogPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           builder: (context) => Center(child: content(context)),
         );
       case _PopupKind.bottomSheet:
         return ModalBottomSheetPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           onBarrierTap: onBarrierTap,
           showDragHandle: true,
           builder: content,
@@ -481,7 +482,7 @@ class _PopupConfig {
         return CupertinoDialogPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           barrierDismissible: true,
           barrierOnTapHint: 'Dismiss test popup',
           builder: (context) => Center(child: content(context)),
@@ -490,7 +491,7 @@ class _PopupConfig {
         return CupertinoModalPopupPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           barrierOnTapHint: 'Dismiss test popup',
           builder: content,
         );
@@ -498,7 +499,7 @@ class _PopupConfig {
         return CupertinoSheetPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           useNestedNavigation: nested,
           topGap: topGap,
           builder: scrollable ? null : content,
@@ -517,7 +518,7 @@ class _PopupConfig {
         return RawDialogPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           barrierLabel: 'Dismiss',
           pageBuilder: (context, animation, secondaryAnimation) =>
               Center(child: content(context)),

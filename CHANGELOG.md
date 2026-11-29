@@ -9,7 +9,7 @@
 
 ### Fixes
 
-- Updating an explicit `CupertinoSheetPage.topGap` now moves the visible sheet while preserving its route, nested navigation, and scroll position.
+- Updating an explicit `CupertinoSheetPage.topGap` now moves the visible sheet while preserving its route, nested navigation, and scroll position. Full-screen and small-gap sheets can stretch upward to the top edge.
 - Fixed scroll-linked Cupertino sheets getting stuck partway open when a pop guard changes during a drag.
 
 ## [2.0.0] - 2026-10-11

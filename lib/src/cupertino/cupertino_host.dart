@@ -73,3 +73,30 @@ enum CupertinoPopupHost {
       ? CupertinoPageRoute<void>(builder: builder)
       : sdk.CupertinoPageRoute<void>(builder: builder);
 }
+
+/// Reuses the native animations and drag detector with a safe stretch range.
+///
+/// These page routes use native defaults for other transition options, including
+/// platform-view compositing on versions that offer it. An unfamiliar native
+/// widget keeps its own layout and viewport.
+Widget? withCupertinoSheetTransitionGap(Widget transition, double topGap) {
+  if (transition is CupertinoSheetTransition) {
+    return CupertinoSheetTransition(
+      primaryRouteAnimation: transition.primaryRouteAnimation,
+      secondaryRouteAnimation: transition.secondaryRouteAnimation,
+      linearTransition: transition.linearTransition,
+      topGap: topGap,
+      child: transition.child,
+    );
+  }
+  if (transition is sdk.CupertinoSheetTransition) {
+    return sdk.CupertinoSheetTransition(
+      primaryRouteAnimation: transition.primaryRouteAnimation,
+      secondaryRouteAnimation: transition.secondaryRouteAnimation,
+      linearTransition: transition.linearTransition,
+      topGap: topGap,
+      child: transition.child,
+    );
+  }
+  return null;
+}

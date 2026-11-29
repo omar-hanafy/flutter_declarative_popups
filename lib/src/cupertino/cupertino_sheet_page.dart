@@ -333,9 +333,7 @@ mixin _SheetPageRoute<T>
 
   final GlobalKey<NavigatorState> _nestedNavigatorKey =
       GlobalKey<NavigatorState>();
-  final ScrollController _nonDismissibleScrollController = ScrollController();
-  final Set<int> _scrollPointers = <int>{};
-  ScrollController? _heldScrollController;
+  final _ordinary = _OrdinarySheetScrollController();
   double? _transitionGap;
   ProxyAnimation? _gapAnimation;
 
@@ -347,30 +345,86 @@ mixin _SheetPageRoute<T>
     Widget child,
   ) {
     final gap = page.topGap;
-    if (gap != _transitionGap ||
-        (gap != null && _gapAnimation?.parent != animation)) {
-      // Both Cupertino libraries rebuild their gap tween only when an animation
-      // changes identity. Forward the native animation without remounting the
-      // sheet's gesture detector, scroll controller or nested navigator.
-      _transitionGap = gap;
-      _gapAnimation = gap == null ? null : ProxyAnimation(animation);
+    if (gap == null) {
+      return super.buildTransitions(
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
     }
-    return super.buildTransitions(
+
+    // The native stretch tween subtracts this distance even when the requested
+    // gap is smaller. Scale its local viewport so the visible stretch then
+    // spans exactly the available space between the sheet and the screen edge.
+    const nativeStretch = 0.08 - 0.072;
+    if (gap != _transitionGap || _gapAnimation?.parent != animation) {
+      // A new animation identity refreshes the native transition's cached tween.
+      _transitionGap = gap;
+      _gapAnimation = ProxyAnimation(animation);
+    }
+    final media = MediaQuery.of(context);
+    final transition = super.buildTransitions(
       context,
-      _gapAnimation ?? animation,
+      _gapAnimation!,
       secondaryAnimation,
-      child,
+      MediaQuery(data: media, child: child),
+    );
+    final bounded = gap < nativeStretch
+        ? withCupertinoSheetTransitionGap(transition, nativeStretch)
+        : null;
+    return MediaQuery(
+      data: bounded == null
+          ? media
+          : media.copyWith(
+              size: Size(
+                media.size.width,
+                media.size.height * (gap / nativeStretch),
+              ),
+            ),
+      child: bounded ?? transition,
     );
   }
 
   ScrollableWidgetBuilder get scrollableBuilder => _buildSheetContent;
 
   Widget _buildSheetContent(BuildContext context, ScrollController controller) {
-    // The SDK's scroll-linked controller can dismiss independently of the outer
-    // drag detector. Use an ordinary controller while dismissal is blocked.
-    ScrollController selectedController() =>
-        enableDrag ? controller : _nonDismissibleScrollController;
-    final effectiveController = _heldScrollController ?? selectedController();
+    if (page.scrollableBuilder == null) {
+      return _contentWithController(context, controller);
+    }
+    final allowed = enableDrag;
+    final ordinaryDrags = _ordinary.positions
+        .whereType<_OrdinarySheetScrollPosition>()
+        .map((position) => position.dragging)
+        .toList(growable: false);
+    // Let an admitted drag finish on its own position. List momentum and
+    // programmatic scrolls must not give a new finger the old dismissal policy.
+    return ListenableBuilder(
+      listenable: allowed
+          ? Listenable.merge(ordinaryDrags)
+          : navigator!.userGestureInProgressNotifier,
+      builder: (context, _) {
+        // The native sheet reports its drag to its owning Navigator. Other
+        // routes and ordinary animations do not own this position and gesture.
+        final useNative = allowed
+            ? !ordinaryDrags.any((dragging) => dragging.value)
+            : isCurrent &&
+                  popGestureInProgress &&
+                  controller.positions.any(
+                    (position) => position.isScrollingNotifier.value,
+                  );
+        return _contentWithController(
+          context,
+          useNative ? controller : _ordinary,
+        );
+      },
+    );
+  }
+
+  Widget _contentWithController(
+    BuildContext context,
+    ScrollController effectiveController,
+  ) {
     final content = page.useNestedNavigation
         ? _NestedSheetContentScope<T>(
             page: page,
@@ -381,43 +435,7 @@ mixin _SheetPageRoute<T>
             ),
           )
         : page._buildContent(context, effectiveController);
-    final sheet = page._applyCustomizations(
-      context,
-      preserveContent(content),
-      _host,
-    );
-    if (page.scrollableBuilder == null) {
-      return sheet;
-    }
-    // The native sheet decides whether to admit a drag at pointer-down.
-    // Keep the scroll position that received it attached until release too.
-    // Swapping controllers earlier strands the native route partway down.
-    void start(PointerEvent event) {
-      _scrollPointers.add(event.pointer);
-      _heldScrollController ??= effectiveController;
-    }
-
-    void end(PointerEvent event) {
-      if (!_scrollPointers.remove(event.pointer) ||
-          _scrollPointers.isNotEmpty) {
-        return;
-      }
-      final previous = _heldScrollController;
-      _heldScrollController = null;
-      if (isActive && previous != selectedController()) {
-        // The current event still reaches the old position before this rebuild.
-        changedExternalState();
-      }
-    }
-
-    return Listener(
-      onPointerDown: start,
-      onPointerUp: end,
-      onPointerCancel: end,
-      onPointerPanZoomStart: start,
-      onPointerPanZoomEnd: end,
-      child: sheet,
-    );
+    return page._applyCustomizations(context, preserveContent(content), _host);
   }
 
   bool get enableDrag =>
@@ -453,7 +471,47 @@ mixin _SheetPageRoute<T>
 
   @override
   void dispose() {
-    _nonDismissibleScrollController.dispose();
+    _ordinary.dispose();
+    super.dispose();
+  }
+}
+
+// The fallback uses the standard position and scrolling behavior while
+// distinguishing a user's drag from a driven or ballistic activity.
+class _OrdinarySheetScrollController extends ScrollController {
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _OrdinarySheetScrollPosition(
+    physics: physics,
+    context: context,
+    oldPosition: oldPosition,
+  );
+}
+
+class _OrdinarySheetScrollPosition extends ScrollPositionWithSingleContext {
+  _OrdinarySheetScrollPosition({
+    required super.physics,
+    required super.context,
+    super.oldPosition,
+  }) {
+    // A replacement position can absorb an existing drag.
+    dragging.value = activity is DragScrollActivity;
+  }
+
+  final dragging = ValueNotifier(false);
+
+  @override
+  void beginActivity(ScrollActivity? newActivity) {
+    super.beginActivity(newActivity);
+    dragging.value = activity is DragScrollActivity;
+  }
+
+  @override
+  void dispose() {
+    dragging.dispose();
     super.dispose();
   }
 }
