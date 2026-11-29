@@ -19,6 +19,7 @@ void main() {
         final scopeAllowsPop = ValueNotifier(true);
         addTearDown(scopeAllowsPop.dispose);
         const listKey = ValueKey('scroll-linked content');
+        var useClampingPhysics = false;
         CupertinoSheetPage<void> sheet(bool canPop) => CupertinoSheetPage<void>(
           key: const ValueKey('sheet'),
           canPop: canPop,
@@ -42,9 +43,13 @@ void main() {
                     child: ListView.builder(
                       key: listKey,
                       controller: controller,
-                      physics: const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics(),
-                      ),
+                      physics: useClampingPhysics
+                          ? const ClampingScrollPhysics(
+                              parent: AlwaysScrollableScrollPhysics(),
+                            )
+                          : const BouncingScrollPhysics(
+                              parent: AlwaysScrollableScrollPhysics(),
+                            ),
                       itemCount: 50,
                       itemExtent: 40,
                       itemBuilder: (_, index) => Text('Item $index'),
@@ -170,7 +175,17 @@ void main() {
         final blocked = await tester.startGesture(start);
         await blocked.moveBy(const Offset(0, 40));
         await tester.pump();
+        final guardedController = tester.widget<ListView>(list).controller!;
+        final originalPosition = guardedController.position;
+        expect(originalPosition.isScrollingNotifier.value, isTrue);
+        useClampingPhysics = true;
         await allowPop(true);
+        expect(
+          tester.widget<ListView>(list).controller,
+          same(guardedController),
+        );
+        expect(guardedController.position, isNot(same(originalPosition)));
+        expect(guardedController.position.isScrollingNotifier.value, isTrue);
         await blocked.moveBy(longDrag);
         await blocked.up();
         await tester.pumpAndSettle();

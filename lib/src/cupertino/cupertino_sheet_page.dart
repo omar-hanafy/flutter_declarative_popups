@@ -393,21 +393,17 @@ mixin _SheetPageRoute<T>
       return _contentWithController(context, controller);
     }
     final allowed = enableDrag;
-    final ordinaryDrags = _ordinary.positions
-        .whereType<_OrdinarySheetScrollPosition>()
-        .map((position) => position.dragging)
-        .toList(growable: false);
     // Let an admitted drag finish on its own position. List momentum and
     // programmatic scrolls must not give a new finger the old dismissal policy.
     return ListenableBuilder(
       listenable: allowed
-          ? Listenable.merge(ordinaryDrags)
+          ? _ordinary.dragging
           : navigator!.userGestureInProgressNotifier,
       builder: (context, _) {
         // The native sheet reports its drag to its owning Navigator. Other
         // routes and ordinary animations do not own this position and gesture.
         final useNative = allowed
-            ? !ordinaryDrags.any((dragging) => dragging.value)
+            ? !_ordinary.dragging.value
             : isCurrent &&
                   popGestureInProgress &&
                   controller.positions.any(
@@ -479,6 +475,10 @@ mixin _SheetPageRoute<T>
 // The fallback uses the standard position and scrolling behavior while
 // distinguishing a user's drag from a driven or ballistic activity.
 class _OrdinarySheetScrollController extends ScrollController {
+  final dragging = ValueNotifier(false);
+  bool _updateScheduled = false;
+  bool _disposed = false;
+
   @override
   ScrollPosition createScrollPosition(
     ScrollPhysics physics,
@@ -488,7 +488,44 @@ class _OrdinarySheetScrollController extends ScrollController {
     physics: physics,
     context: context,
     oldPosition: oldPosition,
+    onDragChanged: _scheduleDragUpdate,
   );
+
+  @override
+  void attach(ScrollPosition position) {
+    super.attach(position);
+    _scheduleDragUpdate();
+  }
+
+  @override
+  void detach(ScrollPosition position) {
+    super.detach(position);
+    _scheduleDragUpdate();
+  }
+
+  void _scheduleDragUpdate() {
+    if (_disposed || _updateScheduled) {
+      return;
+    }
+    _updateScheduled = true;
+    // A physics update detaches and replaces the position during build. Read
+    // the final attached positions and notify listeners after that handoff.
+    scheduleMicrotask(() {
+      _updateScheduled = false;
+      if (!_disposed) {
+        dragging.value = positions
+            .whereType<_OrdinarySheetScrollPosition>()
+            .any((position) => position.isDragging);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    dragging.dispose();
+    super.dispose();
+  }
 }
 
 class _OrdinarySheetScrollPosition extends ScrollPositionWithSingleContext {
@@ -496,22 +533,19 @@ class _OrdinarySheetScrollPosition extends ScrollPositionWithSingleContext {
     required super.physics,
     required super.context,
     super.oldPosition,
-  }) {
-    // A replacement position can absorb an existing drag.
-    dragging.value = activity is DragScrollActivity;
-  }
+    required this.onDragChanged,
+  });
 
-  final dragging = ValueNotifier(false);
+  final VoidCallback onDragChanged;
+
+  bool get isDragging => activity is DragScrollActivity;
 
   @override
   void beginActivity(ScrollActivity? newActivity) {
+    final wasDragging = isDragging;
     super.beginActivity(newActivity);
-    dragging.value = activity is DragScrollActivity;
-  }
-
-  @override
-  void dispose() {
-    dragging.dispose();
-    super.dispose();
+    if (isDragging != wasDragging) {
+      onDragChanged();
+    }
   }
 }
