@@ -2,12 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter_declarative_popups/src/material/material_host.dart';
 import 'package:flutter_declarative_popups/src/utils/page_route.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A declarative page-based modal bottom sheet that can be used with Navigator 2.0.
 ///
-/// This page creates a [ModalBottomSheetRoute] when added to the Navigator's pages list.
+/// The page creates a `ModalBottomSheetRoute` from the host's Material library.
 /// It provides all the functionality of [showModalBottomSheet] but in a declarative way.
 ///
 /// Example usage:
@@ -94,7 +96,7 @@ class ModalBottomSheetPage<T> extends Page<T> {
     Object? arguments,
     String? restorationId,
   }) {
-    // Capture themes from the current context
+    final host = MaterialPopupContext(context);
     final capturedThemes = InheritedTheme.capture(
       from: context,
       to: Navigator.of(context).context,
@@ -106,17 +108,10 @@ class ModalBottomSheetPage<T> extends Page<T> {
       elevation: elevation,
       shape: shape,
       clipBehavior: clipBehavior,
-      barrierLabel:
-          barrierLabel ?? MaterialLocalizations.of(context).scrimLabel,
-      barrierOnTapHint:
-          barrierOnTapHint ??
-          MaterialLocalizations.of(
-            context,
-          ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
+      barrierLabel: barrierLabel ?? host.bottomSheetBarrierLabel,
+      barrierOnTapHint: barrierOnTapHint ?? host.bottomSheetBarrierOnTapHint,
       capturedThemes: capturedThemes,
-      modalBarrierColor:
-          modalBarrierColor ??
-          Theme.of(context).bottomSheetTheme.modalBarrierColor,
+      modalBarrierColor: modalBarrierColor ?? host.bottomSheetBarrierColor,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       showDragHandle: showDragHandle,
@@ -165,9 +160,7 @@ class ModalBottomSheetPage<T> extends Page<T> {
   /// If this property is not provided, it falls back to [Material]'s default.
   final ShapeBorder? shape;
 
-  /// {@macro flutter.material.Material.clipBehavior}
-  ///
-  /// Defines the bottom sheet's [Material.clipBehavior].
+  /// How to clip the bottom sheet's [Material] to its [shape].
   ///
   /// Use this property to enable clipping of content when the bottom sheet has
   /// a custom [shape] and the content can extend past this shape. For example,
@@ -325,7 +318,15 @@ class ModalBottomSheetPage<T> extends Page<T> {
 
   @override
   Route<T> createRoute(BuildContext context) {
-    return _ModalBottomSheetRoute<T>(page: this, context: context);
+    final host = MaterialPopupContext(context);
+    final defaults = (
+      label: host.bottomSheetBarrierLabel,
+      onTapHint: host.bottomSheetBarrierOnTapHint,
+      color: host.bottomSheetBarrierColor,
+    );
+    return host.usesMaterialUi
+        ? _ModalBottomSheetRoute<T>(this, defaults)
+        : _SdkModalBottomSheetRoute<T>(this, defaults);
   }
 
   @override
@@ -350,29 +351,56 @@ class ModalBottomSheetPage<T> extends Page<T> {
 // The default max height ratio when scroll control is disabled.
 const double _defaultScrollControlDisabledMaxHeightRatio = 9.0 / 16.0;
 
-class _ModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T>
-    with PopupPageRoute<T, ModalBottomSheetPage<T>>, PopupDismissalGuard<T> {
-  _ModalBottomSheetRoute({
-    required ModalBottomSheetPage<T> page,
-    required BuildContext context,
-  }) : _defaultBarrierLabel = MaterialLocalizations.of(context).scrimLabel,
-       _defaultBarrierOnTapHint = MaterialLocalizations.of(context)
-           .scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
-       _defaultBarrierColor = Theme.of(context)
-           .bottomSheetTheme
-           .modalBarrierColor,
-       super(
-         settings: page,
-         builder: page.builder,
-         isScrollControlled: page.isScrollControlled,
-         transitionAnimationController: page.transitionAnimationController,
-       );
+typedef _BarrierDefaults = ({String label, String onTapHint, Color? color});
 
-  final String _defaultBarrierLabel;
-  final String _defaultBarrierOnTapHint;
-  final Color? _defaultBarrierColor;
+class _ModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T>
+    with
+        PopupPageRoute<T, ModalBottomSheetPage<T>>,
+        PopupDismissalGuard<T>,
+        _BottomSheetPageRoute<T> {
+  _ModalBottomSheetRoute(ModalBottomSheetPage<T> page, this._defaults)
+    : super(
+        settings: page,
+        builder: page.builder,
+        isScrollControlled: page.isScrollControlled,
+        transitionAnimationController: page.transitionAnimationController,
+      );
 
   @override
+  final _BarrierDefaults _defaults;
+
+  // material_ui treats fractional extents within this tolerance as a close request.
+  @override
+  bool _isAtMinimumExtent(DraggableScrollableNotification notification) =>
+      (notification.extent - notification.minExtent).abs() <
+      precisionErrorTolerance;
+}
+
+class _SdkModalBottomSheetRoute<T> extends SdkModalBottomSheetRoute<T>
+    with
+        PopupPageRoute<T, ModalBottomSheetPage<T>>,
+        PopupDismissalGuard<T>,
+        _BottomSheetPageRoute<T> {
+  _SdkModalBottomSheetRoute(ModalBottomSheetPage<T> page, this._defaults)
+    : super(
+        settings: page,
+        builder: page.builder,
+        isScrollControlled: page.isScrollControlled,
+        transitionAnimationController: page.transitionAnimationController,
+      );
+
+  @override
+  final _BarrierDefaults _defaults;
+}
+
+// Both native bottom sheet routes read their presentation from these getters.
+mixin _BottomSheetPageRoute<T>
+    on PopupPageRoute<T, ModalBottomSheetPage<T>>, PopupDismissalGuard<T> {
+  _BarrierDefaults get _defaults;
+
+  bool _isAtMinimumExtent(DraggableScrollableNotification notification) =>
+      notification.extent == notification.minExtent;
+
   WidgetBuilder get builder => _buildContent;
 
   Widget _buildContent(BuildContext context) =>
@@ -381,64 +409,46 @@ class _ModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T>
         // close signal while the route's declarative pop policy forbids it.
         onNotification: (notification) =>
             !userDismissalAllowed &&
-            notification.extent == notification.minExtent &&
-            notification.shouldCloseOnMinExtent,
+            notification.shouldCloseOnMinExtent &&
+            _isAtMinimumExtent(notification),
         child: preserveContent(Builder(builder: page.builder)),
       );
 
-  @override
   CapturedThemes? get capturedThemes => page.capturedThemes;
 
   @override
-  String get barrierLabel => page.barrierLabel ?? _defaultBarrierLabel;
+  String get barrierLabel => page.barrierLabel ?? _defaults.label;
 
-  @override
-  String get barrierOnTapHint =>
-      page.barrierOnTapHint ?? _defaultBarrierOnTapHint;
+  String get barrierOnTapHint => page.barrierOnTapHint ?? _defaults.onTapHint;
 
-  @override
   Color? get backgroundColor => page.backgroundColor;
 
-  @override
   double? get elevation => page.elevation;
 
-  @override
   ShapeBorder? get shape => page.shape;
 
-  @override
   Clip? get clipBehavior => page.clipBehavior;
 
-  @override
   BoxConstraints? get constraints => page.constraints;
 
-  @override
-  Color? get modalBarrierColor =>
-      page.modalBarrierColor ?? _defaultBarrierColor;
+  Color? get modalBarrierColor => page.modalBarrierColor ?? _defaults.color;
 
-  @override
   bool get isDismissible => page.isDismissible;
 
-  @override
   bool get enableDrag => page.enableDrag && userDismissalAllowed;
 
-  @override
   bool? get showDragHandle =>
       userDismissalAllowed ? page.showDragHandle : false;
 
-  @override
   bool get isScrollControlled => page.isScrollControlled;
 
-  @override
   double get scrollControlDisabledMaxHeightRatio =>
       page.maxHeightRatio ?? _defaultScrollControlDisabledMaxHeightRatio;
 
-  @override
   Offset? get anchorPoint => page.anchorPoint;
 
-  @override
   bool get useSafeArea => page.useSafeArea;
 
-  @override
   AnimationStyle? get sheetAnimationStyle => page.sheetAnimationStyle;
 
   @override
@@ -446,7 +456,7 @@ class _ModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T>
 
   @override
   bool get synchronizeAnimationDurations =>
-      transitionAnimationController == null;
+      page.transitionAnimationController == null;
 
   @override
   Widget buildModalBarrier() {

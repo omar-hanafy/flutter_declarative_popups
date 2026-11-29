@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.1.0] - 2026-11-29
+
+### Additions
+
+- Material and Cupertino popup pages and navigation helpers now work inside apps built with `material_ui` and `cupertino_ui`. Dialogs and sheets use the host library’s native routes, themes, and barrier labels.
+- Existing apps using Flutter SDK design libraries keep their native route types, including when a navigator provides both sets of localization delegates.
+
+### Fixes
+
+- Updating an explicit `CupertinoSheetPage.topGap` now moves the visible sheet while preserving its route, nested navigation, and scroll position.
+- Fixed scroll-linked Cupertino sheets getting stuck partway open when a pop guard changes during a drag.
+
 ## [2.0.0] - 2026-10-11
 
 ### Breaking changes

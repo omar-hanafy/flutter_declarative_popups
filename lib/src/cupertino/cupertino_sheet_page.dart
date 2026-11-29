@@ -2,21 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:flutter/cupertino.dart';
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_declarative_popups/src/cupertino/cupertino_host.dart';
 import 'package:flutter_declarative_popups/src/utils/page_route.dart';
 
-/// A declarative [Page] that shows its content inside a Cupertino‑style sheet.
+/// A declarative [Page] that presents the host’s native `CupertinoSheetRoute`.
 ///
-/// ### Why this wrapper exists
-/// Flutter’s **[`CupertinoSheetRoute`][]** is a
-/// fully‑featured iOS sheet that supports stacking, nested navigation, and a
-/// native drag‑to‑dismiss gesture.  The route, however, is **imperative‑only** –
-/// you can `Navigator.push` it, but you cannot place it directly in a
-/// Navigator 2.0 `pages:` list because a `Page` object is required there.
-///
-/// `CupertinoSheetPage` bridges that gap: it lets you use the new sheet in
-/// declarative navigation while keeping 100% of the SDK’s animation and
-/// gesture logic.
+/// The sheet uses the host's Cupertino library for stacking, nested
+/// navigation, transitions and drag dismissal. It can be placed directly in
+/// a [Navigator.pages] list.
 ///
 /// Drag dismissal uses the navigator that owns the sheet route. When closing a
 /// sheet in a nested navigator programmatically, use that navigator rather than
@@ -45,9 +41,8 @@ import 'package:flutter_declarative_popups/src/utils/page_route.dart';
 ///   }
 /// }
 /// ```
-///
-/// [`CupertinoSheetRoute`]: https://api.flutter.dev/flutter/cupertino/CupertinoSheetRoute-class.html
 class CupertinoSheetPage<T> extends Page<T> {
+  /// Creates a sheet with ordinary or scroll-linked content.
   const CupertinoSheetPage({
     this.builder,
     this.scrollableBuilder,
@@ -134,7 +129,7 @@ class CupertinoSheetPage<T> extends Page<T> {
   ///
   /// Updating between two explicit values preserves the route and content
   /// state. Changing between null and an explicit value replaces the route,
-  /// because the SDK initializes its transition mode from that distinction.
+  /// because the native route initializes its transition mode from that distinction.
   final double? topGap;
 
   /// Additional constraints to apply to the sheet.
@@ -151,8 +146,9 @@ class CupertinoSheetPage<T> extends Page<T> {
 
   /// Whether the sheet can be dismissed by dragging down.
   ///
-  /// Defaults to `true`. Set to `false` for modal sheets that require
-  /// explicit dismissal (e.g., forms that must be completed).
+  /// Defaults to `true`. Set to `false` for sheets that require explicit
+  /// dismissal. A drag that has already started finishes using its initial
+  /// policy. Guard changes apply to the next gesture.
   final bool enableDrag;
 
   /// Whether the sheet can be dismissed by dragging or tapping its barrier.
@@ -174,7 +170,11 @@ class CupertinoSheetPage<T> extends Page<T> {
 
   @override
   Route<T> createRoute(BuildContext context) {
-    return _CupertinoSheetRoute<T>(page: this, context: context);
+    final host = CupertinoPopupHost.of(context);
+    final label = host.barrierDismissLabel(context);
+    return host == CupertinoPopupHost.cupertinoUi
+        ? _CupertinoSheetRoute<T>(this, label)
+        : _SdkCupertinoSheetRoute<T>(this, label);
   }
 
   @override
@@ -195,10 +195,13 @@ class CupertinoSheetPage<T> extends Page<T> {
         builder!(context);
   }
 
-  Widget _buildNestedNavigator(GlobalKey<NavigatorState> navigatorKey) {
+  Widget _buildNestedNavigator(
+    GlobalKey<NavigatorState> navigatorKey,
+    CupertinoPopupHost host,
+  ) {
     return NavigatorPopHandler(
       onPopWithResult: (T? result) {
-        navigatorKey.currentState?.maybePop();
+        unawaited(navigatorKey.currentState?.maybePop());
       },
       child: Navigator(
         key: navigatorKey,
@@ -206,16 +209,18 @@ class CupertinoSheetPage<T> extends Page<T> {
         onGenerateInitialRoutes:
             (NavigatorState navigator, String initialRouteName) {
               return <Route<void>>[
-                CupertinoPageRoute<void>(
-                  builder: (_) => _NestedSheetContent<T>(),
-                ),
+                host.nestedSheetRoute((_) => _NestedSheetContent<T>()),
               ];
             },
       ),
     );
   }
 
-  Widget _applyCustomizations(BuildContext context, Widget widget) {
+  Widget _applyCustomizations(
+    BuildContext context,
+    Widget widget,
+    CupertinoPopupHost host,
+  ) {
     var content = widget;
 
     if (useSafeArea) {
@@ -230,9 +235,7 @@ class CupertinoSheetPage<T> extends Page<T> {
           );
       content = DecoratedBox(
         decoration: ShapeDecoration(
-          color:
-              backgroundColor ??
-              CupertinoColors.systemBackground.resolveFrom(context),
+          color: backgroundColor ?? host.sheetBackground(context),
           shape: effectiveShape,
         ),
         child: ClipPath(
@@ -280,54 +283,147 @@ class _NestedSheetContent<T> extends StatelessWidget {
 }
 
 class _CupertinoSheetRoute<T> extends CupertinoSheetRoute<T>
-    with PopupPageRoute<T, CupertinoSheetPage<T>>, PopupDismissalGuard<T> {
-  _CupertinoSheetRoute({
-    required CupertinoSheetPage<T> page,
-    required BuildContext context,
-  }) : _defaultBarrierLabel = CupertinoLocalizations.of(context)
-           .modalBarrierDismissLabel,
-       super(
-         scrollableBuilder: (context, controller) =>
-             page._buildContent(context, controller),
-         settings: page,
-         topGap: page.topGap,
-       );
+    with
+        PopupPageRoute<T, CupertinoSheetPage<T>>,
+        PopupDismissalGuard<T>,
+        _SheetPageRoute<T> {
+  _CupertinoSheetRoute(CupertinoSheetPage<T> page, this._defaultBarrierLabel)
+    : super(
+        scrollableBuilder: page._buildContent,
+        settings: page,
+        topGap: page.topGap,
+      );
 
+  @override
   final String _defaultBarrierLabel;
+
+  @override
+  CupertinoPopupHost get _host => CupertinoPopupHost.cupertinoUi;
+
+  @override
+  double get topGap => page.topGap ?? super.topGap;
+}
+
+class _SdkCupertinoSheetRoute<T> extends SdkCupertinoSheetRoute<T>
+    with
+        PopupPageRoute<T, CupertinoSheetPage<T>>,
+        PopupDismissalGuard<T>,
+        _SheetPageRoute<T> {
+  _SdkCupertinoSheetRoute(CupertinoSheetPage<T> page, this._defaultBarrierLabel)
+    : super(
+        scrollableBuilder: page._buildContent,
+        settings: page,
+        topGap: page.topGap,
+      );
+
+  @override
+  final String _defaultBarrierLabel;
+
+  @override
+  CupertinoPopupHost get _host => CupertinoPopupHost.flutterSdk;
+
+  @override
+  double get topGap => page.topGap ?? super.topGap;
+}
+
+mixin _SheetPageRoute<T>
+    on PopupPageRoute<T, CupertinoSheetPage<T>>, PopupDismissalGuard<T> {
+  String get _defaultBarrierLabel;
+  CupertinoPopupHost get _host;
+
   final GlobalKey<NavigatorState> _nestedNavigatorKey =
       GlobalKey<NavigatorState>();
   final ScrollController _nonDismissibleScrollController = ScrollController();
+  final Set<int> _scrollPointers = <int>{};
+  ScrollController? _heldScrollController;
+  double? _transitionGap;
+  ProxyAnimation? _gapAnimation;
 
   @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final gap = page.topGap;
+    if (gap != _transitionGap ||
+        (gap != null && _gapAnimation?.parent != animation)) {
+      // Both Cupertino libraries rebuild their gap tween only when an animation
+      // changes identity. Forward the native animation without remounting the
+      // sheet's gesture detector, scroll controller or nested navigator.
+      _transitionGap = gap;
+      _gapAnimation = gap == null ? null : ProxyAnimation(animation);
+    }
+    return super.buildTransitions(
+      context,
+      _gapAnimation ?? animation,
+      secondaryAnimation,
+      child,
+    );
+  }
+
   ScrollableWidgetBuilder get scrollableBuilder => _buildSheetContent;
 
   Widget _buildSheetContent(BuildContext context, ScrollController controller) {
     // The SDK's scroll-linked controller can dismiss independently of the outer
     // drag detector. Use an ordinary controller while dismissal is blocked.
-    final effectiveController = enableDrag
-        ? controller
-        : _nonDismissibleScrollController;
+    ScrollController selectedController() =>
+        enableDrag ? controller : _nonDismissibleScrollController;
+    final effectiveController = _heldScrollController ?? selectedController();
     final content = page.useNestedNavigation
         ? _NestedSheetContentScope<T>(
             page: page,
             scrollController: effectiveController,
             child: page._buildNestedNavigator(
               page.nestedNavigatorKey ?? _nestedNavigatorKey,
+              _host,
             ),
           )
         : page._buildContent(context, effectiveController);
-    return page._applyCustomizations(context, preserveContent(content));
+    final sheet = page._applyCustomizations(
+      context,
+      preserveContent(content),
+      _host,
+    );
+    if (page.scrollableBuilder == null) {
+      return sheet;
+    }
+    // The native sheet decides whether to admit a drag at pointer-down.
+    // Keep the scroll position that received it attached until release too.
+    // Swapping controllers earlier strands the native route partway down.
+    void start(PointerEvent event) {
+      _scrollPointers.add(event.pointer);
+      _heldScrollController ??= effectiveController;
+    }
+
+    void end(PointerEvent event) {
+      if (!_scrollPointers.remove(event.pointer) ||
+          _scrollPointers.isNotEmpty) {
+        return;
+      }
+      final previous = _heldScrollController;
+      _heldScrollController = null;
+      if (isActive && previous != selectedController()) {
+        // The current event still reaches the old position before this rebuild.
+        changedExternalState();
+      }
+    }
+
+    return Listener(
+      onPointerDown: start,
+      onPointerUp: end,
+      onPointerCancel: end,
+      onPointerPanZoomStart: start,
+      onPointerPanZoomEnd: end,
+      child: sheet,
+    );
   }
 
-  @override
   bool get enableDrag =>
       page.enableDrag && page.isDismissible && userDismissalAllowed;
 
-  @override
   bool get showDragHandle => page.showDragHandle;
-
-  @override
-  double get topGap => page.topGap ?? super.topGap;
 
   @override
   bool get barrierDismissible =>

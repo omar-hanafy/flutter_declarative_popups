@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:example/shared/popup_demo_widget.dart';
+import 'package:example/shared/result_display.dart';
 import 'package:flutter_declarative_popups/flutter_declarative_popups.dart';
-
-import '../shared/popup_demo_widget.dart';
-import '../shared/result_display.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Navigator1Example extends StatelessWidget {
   const Navigator1Example({super.key});

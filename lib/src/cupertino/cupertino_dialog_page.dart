@@ -2,7 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:flutter/cupertino.dart';
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_declarative_popups/src/cupertino/cupertino_host.dart';
 import 'package:flutter_declarative_popups/src/utils/cupertino_color.dart';
 import 'package:flutter_declarative_popups/src/utils/page_route.dart';
 
@@ -49,7 +52,8 @@ import 'package:flutter_declarative_popups/src/utils/page_route.dart';
 ///
 /// See also:
 ///
-///  * [CupertinoDialogRoute], which is the route this page creates.
+///  * [CupertinoDialogRoute], the standalone counterpart of the SDK's route.
+///    The page uses the type supplied by the host’s Cupertino library.
 ///  * [showCupertinoDialog], which is the imperative API equivalent.
 ///  * [CupertinoAlertDialog], which is typically used as the child widget.
 class CupertinoDialogPage<T> extends Page<T> {
@@ -94,10 +98,9 @@ class CupertinoDialogPage<T> extends Page<T> {
 
   /// The color to use for the modal barrier.
   ///
-  /// If this is null, the barrier will use the default iOS modal barrier color
-  /// resolved from [kCupertinoModalBarrierColor] using [CupertinoDynamicColor.resolve].
-  /// Custom dynamic Cupertino colors honor the opening context's local theme
-  /// and the navigator's ambient brightness, contrast, and interface level.
+  /// Null uses the host's [kCupertinoModalBarrierColor]. Dynamic colors from
+  /// either Cupertino library use the brightness, contrast and interface level
+  /// of the context passed to [createRoute].
   final Color? barrierColor;
 
   /// The semantic label used for the modal barrier if it is dismissible.
@@ -144,39 +147,65 @@ class CupertinoDialogPage<T> extends Page<T> {
 
   @override
   Route<T> createRoute(BuildContext context) {
-    return _CupertinoDialogRoute<T>(page: this, context: context);
+    final colors = CupertinoPopupColorResolver(context);
+    return colors.host == CupertinoPopupHost.cupertinoUi
+        ? _CupertinoDialogRoute<T>(this, context, colors)
+        : _SdkCupertinoDialogRoute<T>(this, context, colors);
   }
 }
 
 class _CupertinoDialogRoute<T> extends CupertinoDialogRoute<T>
-    with PopupPageRoute<T, CupertinoDialogPage<T>> {
-  _CupertinoDialogRoute({
-    required CupertinoDialogPage<T> page,
-    required super.context,
-  }) : _colorResolver = CupertinoPopupColorResolver(context),
-       _defaultBarrierLabel = CupertinoLocalizations.of(context)
-           .modalBarrierDismissLabel,
-       super(
-         settings: page,
-         builder: (context) {
-           final page =
-               ModalRoute.settingsOf(context)! as CupertinoDialogPage<T>;
-           return page.builder(context);
-         },
-       );
+    with PopupPageRoute<T, CupertinoDialogPage<T>>, _DialogPageRoute<T> {
+  _CupertinoDialogRoute(
+    CupertinoDialogPage<T> page,
+    BuildContext context,
+    this._colors,
+  ) : super(
+        settings: page,
+        context: context,
+        builder: _buildDialogContent<T>,
+        barrierColor: _colors.resolve(kCupertinoModalBarrierColor),
+      );
 
-  final CupertinoPopupColorResolver _colorResolver;
-  final String _defaultBarrierLabel;
+  @override
+  final CupertinoPopupColorResolver _colors;
+}
+
+class _SdkCupertinoDialogRoute<T> extends SdkCupertinoDialogRoute<T>
+    with PopupPageRoute<T, CupertinoDialogPage<T>>, _DialogPageRoute<T> {
+  _SdkCupertinoDialogRoute(
+    CupertinoDialogPage<T> page,
+    BuildContext context,
+    this._colors,
+  ) : super(
+        settings: page,
+        context: context,
+        builder: _buildDialogContent<T>,
+        barrierColor: _colors.resolve(defaultCupertinoModalBarrierColor),
+      );
+
+  @override
+  final CupertinoPopupColorResolver _colors;
+}
+
+Widget _buildDialogContent<T>(BuildContext context) {
+  final page = ModalRoute.settingsOf(context)! as CupertinoDialogPage<T>;
+  return page.builder(context);
+}
+
+mixin _DialogPageRoute<T>
+    on PopupPageRoute<T, CupertinoDialogPage<T>>, RawDialogRoute<T> {
+  CupertinoPopupColorResolver get _colors;
 
   @override
   bool get barrierDismissible => page.barrierDismissible;
 
   @override
   Color get barrierColor =>
-      _colorResolver.resolve(page.barrierColor ?? kCupertinoModalBarrierColor)!;
+      _colors.resolve(page.barrierColor) ?? super.barrierColor!;
 
   @override
-  String get barrierLabel => page.barrierLabel ?? _defaultBarrierLabel;
+  String get barrierLabel => page.barrierLabel ?? super.barrierLabel!;
 
   @override
   Duration get transitionDuration => page.transitionDuration;
@@ -184,7 +213,8 @@ class _CupertinoDialogRoute<T> extends CupertinoDialogRoute<T>
   @override
   Simulation createSimulation({required bool forward}) {
     if (transitionDuration == const Duration(milliseconds: 250)) {
-      return super.createSimulation(forward: forward);
+      // Both native Cupertino dialog routes supply a spring simulation.
+      return super.createSimulation(forward: forward)!;
     }
     return _TimedDialogSimulation(
       begin: controller!.value,
@@ -235,7 +265,7 @@ class _CupertinoDialogRoute<T> extends CupertinoDialogRoute<T>
     if (page.onBarrierTap != null) {
       page.onBarrierTap!();
     } else {
-      navigator?.maybePop();
+      unawaited(navigator?.maybePop());
     }
   }
 }

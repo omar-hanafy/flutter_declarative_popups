@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:example/go_router/routes.dart';
 import 'package:go_router/go_router.dart';
-
-import 'routes.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GoRouterExample extends StatefulWidget {
   const GoRouterExample({super.key});

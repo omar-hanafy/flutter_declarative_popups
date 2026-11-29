@@ -1,46 +1,68 @@
-# This file configures the analyzer to use the lint rules recommended by Flutter
-# and enforces additional rules for better code quality.
-
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
   errors:
-    # Treat missing required parameters as errors
     missing_required_param: error
-    # Treat missing returns as errors
     missing_return: error
-    # Allow self-reference in factory constructors
     recursive_constructor_redirect: ignore
   exclude:
     - build/**
 
 linter:
   rules:
-    # Additional rules for better code quality
-    - always_declare_return_types
-    - always_put_control_body_on_new_line
-    - always_use_package_imports
-    - avoid_empty_else
-    - avoid_print
-    - avoid_relative_lib_imports
-    - avoid_slow_async_io
-    - avoid_types_as_parameter_names
-    - avoid_web_libraries_in_flutter
-    - cancel_subscriptions
-    - close_sinks
-    - comment_references
-    - control_flow_in_finally
-    - empty_statements
-    - hash_and_equals
-    - prefer_const_constructors
-    - prefer_const_declarations
-    - prefer_final_fields
-    - prefer_final_in_for_each
-    - prefer_final_locals
-    - prefer_if_null_operators
-    - prefer_single_quotes
-    - test_types_in_equals
-    - throw_in_finally
-    - unnecessary_overrides
-    - unnecessary_statements
-    - use_build_context_synchronously
+    always_declare_return_types: true
+    always_put_control_body_on_new_line: true
+    always_use_package_imports: true
+    avoid_bool_literals_in_conditional_expressions: true
+    avoid_empty_else: true
+    avoid_equals_and_hash_code_on_mutable_classes: true
+    avoid_multiple_declarations_per_line: true
+    avoid_positional_boolean_parameters: true
+    avoid_print: true
+    avoid_relative_lib_imports: true
+    avoid_returning_this: true
+    avoid_slow_async_io: true
+    avoid_type_to_string: true
+    avoid_types_as_parameter_names: true
+    avoid_web_libraries_in_flutter: true
+    cancel_subscriptions: true
+    close_sinks: true
+    combinators_ordering: true
+    comment_references: true
+    control_flow_in_finally: true
+    deprecated_member_use_from_same_package: true
+    directives_ordering: true
+    document_ignores: true
+    empty_statements: true
+    hash_and_equals: true
+    matching_super_parameters: true
+    no_literal_bool_comparisons: true
+    no_self_assignments: true
+    only_throw_errors: true
+    prefer_asserts_with_message: true
+    prefer_const_constructors: true
+    prefer_const_declarations: true
+    prefer_const_literals_to_create_immutables: true
+    prefer_final_fields: true
+    prefer_final_in_for_each: true
+    prefer_final_locals: true
+    prefer_if_null_operators: true
+    prefer_single_quotes: true
+    public_member_api_docs: true
+    sized_box_shrink_expand: true
+    test_types_in_equals: true
+    throw_in_finally: true
+    unawaited_futures: true
+    unnecessary_overrides: true
+    unnecessary_parenthesis: true
+    unnecessary_statements: true
+    use_build_context_synchronously: true
+    use_colored_box: true
+    use_decorated_box: true
+    use_enums: true
+    use_setters_to_change_properties: true
+    use_string_buffers: true

@@ -2,14 +2,17 @@ import 'package:flutter/widgets.dart';
 
 /// Keeps a popup route's content and animation durations in sync with its page.
 mixin PopupPageRoute<T, P extends Page<T>> on ModalRoute<T> {
+  /// The latest page supplied by the navigator.
   P get page => settings as P;
 
-  final GlobalKey _contentKey = GlobalKey();
+  final _contentKey = GlobalKey();
   RouteSettings? _previousSettings;
 
+  /// Keeps the popup subtree mounted across page updates.
   Widget preserveContent(Widget child) =>
       KeyedSubtree(key: _contentKey, child: child);
 
+  /// Whether page updates control the animation controller durations.
   bool get synchronizeAnimationDurations => true;
 
   @override
@@ -35,6 +38,7 @@ mixin PopupDismissalGuard<T> on ModalRoute<T> {
   bool _refreshScheduled = false;
   bool _disposed = false;
 
+  /// Whether the page and its registered pop entries allow dismissal.
   bool get userDismissalAllowed =>
       popDisposition != RoutePopDisposition.doNotPop;
 

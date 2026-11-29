@@ -1,11 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:example/navigator_2/navigator_2_example.dart';
+import 'package:example/shared/popup_demo_widget.dart';
 import 'package:flutter_declarative_popups/flutter_declarative_popups.dart';
-
-import '../shared/popup_demo_widget.dart';
-import 'navigator_2_example.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum AppRoute {
   home,

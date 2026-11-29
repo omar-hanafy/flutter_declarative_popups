@@ -1,6 +1,6 @@
 name: flutter_declarative_popups
 description: Declarative popup routes for Navigator 2.0. Material, Cupertino, and custom popup pages with type-safe navigation and state restoration.
-version: 2.0.0
+version: 2.1.0
 homepage: https://github.com/omar-hanafy/flutter_declarative_popups
 repository: https://github.com/omar-hanafy/flutter_declarative_popups
 issue_tracker: https://github.com/omar-hanafy/flutter_declarative_popups/issues
@@ -19,8 +19,10 @@ platforms:
   windows:
 
 dependencies:
+  cupertino_ui: ^1.0.0
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ResultDisplay extends StatelessWidget {
   const ResultDisplay({super.key, required this.result, this.onClear});
@@ -8,7 +8,9 @@ class ResultDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (result == null) return const SizedBox();
+    if (result == null) {
+      return const SizedBox();
+    }
 
     return Card(
       color: Theme.of(context).colorScheme.secondaryContainer,

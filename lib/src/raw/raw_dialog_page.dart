@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_declarative_popups/src/utils/page_route.dart';
 
 /// A page-based implementation of [RawDialogRoute] that can be used with
@@ -122,7 +122,7 @@ class RawDialogPage<T> extends Page<T> {
   /// The color to use for the modal barrier.
   ///
   /// Defaults to a semi-transparent black (Color(0x80000000)). Use
-  /// [Colors.transparent] for a transparent barrier.
+  /// a color with zero alpha for a transparent barrier.
   ///
   /// The color is animated from transparent to the specified color when
   /// the dialog is shown, and back to transparent when dismissed.
