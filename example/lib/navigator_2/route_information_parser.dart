@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
-import 'app_router_delegate.dart';
+import 'package:example/navigator_2/app_router_delegate.dart';
+import 'package:flutter/widgets.dart';
 
 class AppRouteInformationParser extends RouteInformationParser<AppRoutePath> {
   @override

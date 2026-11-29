@@ -28,7 +28,7 @@ Material, Cupertino, and fully‑custom pop‑ups with type‑safe results, deep
 ```yaml
 # pubspec.yaml
 dependencies:
-  flutter_declarative_popups: ^2.0.0
+  flutter_declarative_popups: ^2.1.0
 ```
 
 ```dart
@@ -36,6 +36,18 @@ import 'package:flutter_declarative_popups/flutter_declarative_popups.dart';
 ```
 
 ------
+
+## Choosing Material and Cupertino imports
+
+Use the popup pages directly with `MaterialApp` from `package:material_ui/material_ui.dart`
+or `CupertinoApp` from `package:cupertino_ui/cupertino_ui.dart`. Each dialog or
+sheet uses the route, theme, and localization types for that design library.
+Apps using the Flutter SDK’s Material or Cupertino libraries can keep their existing imports.
+
+Route selection uses the localization delegates visible when the route is created.
+If both versions of a design library’s delegate are present, the SDK route takes
+precedence. This preserves route casts and nested sheet navigation for apps that
+already use a compatibility bridge. `RawDialogPage` uses Flutter widgets in either case.
 
 ## 🔹 Quick examples
 

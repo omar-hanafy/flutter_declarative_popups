@@ -1,6 +1,10 @@
 import 'dart:ui' show SemanticsAction, SemanticsActionEvent;
 
+// Exercise the concrete routes and themes used by existing SDK apps.
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart';
+// Exercise the concrete routes and themes used by existing SDK apps.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_declarative_popups/flutter_declarative_popups.dart';
 import 'package:flutter_test/flutter_test.dart';

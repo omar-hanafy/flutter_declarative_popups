@@ -1,11 +1,24 @@
 # Migrating to declarative popups
 
-Version 2.0.0 requires Flutter 3.47.7 and Dart 3.13.5 or newer.
+Version 2.x requires Flutter 3.47.7 and Dart 3.13.5 or newer.
 
-Popup pages belong in `Navigator.pages` or a router's page builder. The application
-owns the page list; a popup's dismissal must remove its page from that list.
+## Moving an app to the standalone design libraries
+
+From 2.1.0, the same popup constructors and navigation extensions work with both
+the Flutter SDK design libraries and the standalone `material_ui` and
+`cupertino_ui` packages. The popup page import and any
+`Route<T> createRoute(BuildContext context)` overrides stay the same.
+
+Use the route types and theme data for the design family selected by the
+navigator's localization delegates. A standalone-only Material or Cupertino
+delegate selects the standalone route. If both versions of a delegate are
+present, including under a compatibility bridge, keep SDK casts for that
+family. Material and Cupertino are selected independently.
 
 ## Choose a page
+
+Popup pages belong in `Navigator.pages` or a router's page builder. The application
+owns the page list and must remove a popup's page when the route is dismissed.
 
 | Imperative API | Declarative page |
 | --- | --- |
@@ -186,6 +199,10 @@ CupertinoSheetPage<String>(
   ),
 )
 ```
+
+Cupertino evaluates drag eligibility at the start of a gesture. When a guard
+changes during a drag, the current gesture finishes with its original policy
+and the next gesture uses the updated guard.
 
 A sheet's native drag dismisses the navigator that owns its route. The
 `useNestedNavigation` option creates an inner navigator for content; a `pop` from

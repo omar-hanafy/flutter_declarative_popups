@@ -2,8 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'package:flutter/material.dart';
+import 'package:flutter_declarative_popups/src/material/material_host.dart';
 import 'package:flutter_declarative_popups/src/utils/page_route.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A page that displays a dialog when pushed onto the Navigator.
 ///
@@ -28,6 +29,7 @@ import 'package:flutter_declarative_popups/src/utils/page_route.dart';
 /// );
 /// ```
 class DialogPage<T> extends Page<T> {
+  /// Creates a Material dialog page.
   const DialogPage({
     required this.builder,
     this.anchorPoint,
@@ -138,7 +140,10 @@ class DialogPage<T> extends Page<T> {
 
   @override
   Route<T> createRoute(BuildContext context) {
-    return _DialogRoute<T>(page: this, context: context);
+    final host = MaterialPopupContext(context);
+    return host.usesMaterialUi
+        ? _DialogRoute<T>(context, this, host.dialogBarrierColor)
+        : _SdkDialogRoute<T>(context, this, host.dialogBarrierColor);
   }
 
   @override
@@ -149,41 +154,50 @@ class DialogPage<T> extends Page<T> {
               TraversalEdgeBehavior.closedLoop);
 }
 
-/// Internal dialog route used by DialogPage
 class _DialogRoute<T> extends DialogRoute<T>
-    with PopupPageRoute<T, DialogPage<T>> {
-  _DialogRoute({required DialogPage<T> page, required super.context})
-    : _defaultBarrierColor =
-          DialogTheme.of(context).barrierColor ??
-          Theme.of(context).dialogTheme.barrierColor ??
-          Colors.black54,
-      _defaultBarrierLabel = MaterialLocalizations.of(context)
-          .modalBarrierDismissLabel,
-      super(
+    with PopupPageRoute<T, DialogPage<T>>, _DialogPageRoute<T> {
+  _DialogRoute(BuildContext context, DialogPage<T> page, Color barrierColor)
+    : super(
+        context: context,
+        builder: _buildDialogContent<T>,
         settings: page,
+        barrierColor: barrierColor,
         useSafeArea: false,
-        builder: (context) =>
-            (ModalRoute.of(context)! as _DialogRoute<T>)._buildContent(context),
       );
+}
 
-  final Color _defaultBarrierColor;
-  final String _defaultBarrierLabel;
+class _SdkDialogRoute<T> extends SdkDialogRoute<T>
+    with PopupPageRoute<T, DialogPage<T>>, _DialogPageRoute<T> {
+  _SdkDialogRoute(BuildContext context, DialogPage<T> page, Color barrierColor)
+    : super(
+        context: context,
+        builder: _buildDialogContent<T>,
+        settings: page,
+        barrierColor: barrierColor,
+        useSafeArea: false,
+      );
+}
+
+Widget _buildDialogContent<T>(BuildContext context) {
+  final route = ModalRoute.of<T>(context)! as PopupPageRoute<T, DialogPage<T>>;
+  final page = route.page;
+  Widget content = route.preserveContent(Builder(builder: page.builder));
+  content = page.themes?.wrap(content) ?? content;
+  return page.useSafeArea ? SafeArea(child: content) : content;
+}
+
+mixin _DialogPageRoute<T>
+    on PopupPageRoute<T, DialogPage<T>>, RawDialogRoute<T> {
   CurvedAnimation? _fadeAnimation;
 
-  Widget _buildContent(BuildContext context) {
-    Widget content = preserveContent(Builder(builder: page.builder));
-    content = page.themes?.wrap(content) ?? content;
-    return page.useSafeArea ? SafeArea(child: content) : content;
-  }
-
   @override
-  Color get barrierColor => page.barrierColor ?? _defaultBarrierColor;
+  Color get barrierColor => page.barrierColor ?? super.barrierColor!;
 
   @override
   bool get barrierDismissible => page.barrierDismissible;
 
   @override
-  String get barrierLabel => page.barrierLabel ?? _defaultBarrierLabel;
+  String get barrierLabel => page.barrierLabel ?? super.barrierLabel!;
 
   @override
   Offset? get anchorPoint => page.anchorPoint;

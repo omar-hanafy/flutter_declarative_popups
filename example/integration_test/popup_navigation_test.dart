@@ -1,10 +1,10 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:example/main.dart';
 import 'package:example/navigator_2/app_router_delegate.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_declarative_popups/flutter_declarative_popups.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -242,11 +242,15 @@ void main() {
         kind: _PopupKind.cupertinoSheet,
         nested: true,
         scrollable: true,
+        topGap: 0.1,
         pageCanPop: false,
       ),
     );
     await tester.pumpWidget(_PopupHarness(config: config));
     await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    final initialTop = tester.getTopLeft(list).dy;
+    final viewHeight = MediaQuery.sizeOf(tester.element(list)).height;
     await tester.tap(find.text('Increment'));
     await tester.pumpAndSettle();
     final nestedRoute = ModalRoute.of(
@@ -258,10 +262,15 @@ void main() {
       kind: _PopupKind.cupertinoSheet,
       nested: true,
       scrollable: true,
+      topGap: 0.2,
       scopeCanPop: false,
       label: 'Updated',
     );
     await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(list).dy,
+      closeTo(initialTop + 0.1 * viewHeight, 0.1),
+    );
     expect(find.text('Updated: 1'), findsOneWidget);
     expect(
       ModalRoute.of(tester.element(find.byKey(const ValueKey('counter')))),
@@ -273,6 +282,7 @@ void main() {
       kind: _PopupKind.cupertinoSheet,
       nested: true,
       scrollable: true,
+      topGap: 0.2,
       label: 'Updated',
     );
     await tester.pumpAndSettle();
@@ -371,7 +381,9 @@ Future<void> _selectRouting(WidgetTester tester, RoutingType strategy) async {
   final dropdown = tester.widget<DropdownButton<RoutingType>>(
     find.byType(DropdownButton<RoutingType>),
   );
-  if (dropdown.value == strategy) return;
+  if (dropdown.value == strategy) {
+    return;
+  }
   await tester.tap(find.byType(DropdownButton<RoutingType>));
   await tester.pumpAndSettle();
   await tester.tap(find.text(strategy.title).last);
@@ -425,6 +437,7 @@ class _PopupConfig {
     this.scopeCanPop = true,
     this.scrollable = false,
     this.nested = false,
+    this.topGap,
     this.onBarrierTap,
     this.onPop,
   });
@@ -435,6 +448,7 @@ class _PopupConfig {
   final bool scopeCanPop;
   final bool scrollable;
   final bool nested;
+  final double? topGap;
   final VoidCallback? onBarrierTap;
   final ValueChanged<bool>? onPop;
 
@@ -443,22 +457,23 @@ class _PopupConfig {
     child: _Counter(key: const ValueKey('counter'), label: label),
   );
 
+  void _recordPop(bool didPop, String? result) => onPop?.call(didPop);
+
   Page<String> page() {
     const key = ValueKey('popup');
-    void onPopInvoked(bool didPop, String? result) => onPop?.call(didPop);
     switch (kind) {
       case _PopupKind.dialog:
         return DialogPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           builder: (context) => Center(child: content(context)),
         );
       case _PopupKind.bottomSheet:
         return ModalBottomSheetPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           onBarrierTap: onBarrierTap,
           showDragHandle: true,
           builder: content,
@@ -467,7 +482,7 @@ class _PopupConfig {
         return CupertinoDialogPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           barrierDismissible: true,
           barrierOnTapHint: 'Dismiss test popup',
           builder: (context) => Center(child: content(context)),
@@ -476,7 +491,7 @@ class _PopupConfig {
         return CupertinoModalPopupPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           barrierOnTapHint: 'Dismiss test popup',
           builder: content,
         );
@@ -484,8 +499,9 @@ class _PopupConfig {
         return CupertinoSheetPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           useNestedNavigation: nested,
+          topGap: topGap,
           builder: scrollable ? null : content,
           scrollableBuilder: scrollable
               ? (context, controller) => ListView(
@@ -502,7 +518,7 @@ class _PopupConfig {
         return RawDialogPage<String>(
           key: key,
           canPop: pageCanPop,
-          onPopInvoked: onPopInvoked,
+          onPopInvoked: _recordPop,
           barrierLabel: 'Dismiss',
           pageBuilder: (context, animation, secondaryAnimation) =>
               Center(child: content(context)),

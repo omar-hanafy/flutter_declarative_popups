@@ -4,14 +4,15 @@
 
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_declarative_popups/src/cupertino/cupertino_dialog_page.dart';
 import 'package:flutter_declarative_popups/src/cupertino/cupertino_modal_popup_page.dart';
 import 'package:flutter_declarative_popups/src/cupertino/cupertino_sheet_page.dart';
 import 'package:flutter_declarative_popups/src/material/dialog_page.dart';
+import 'package:flutter_declarative_popups/src/material/material_host.dart';
 import 'package:flutter_declarative_popups/src/material/modal_bottom_sheet_page.dart';
 import 'package:flutter_declarative_popups/src/raw/raw_dialog_page.dart';
+import 'package:flutter_declarative_popups/src/utils/cupertino_color.dart';
 
 /// Extension methods for convenient navigation with declarative popup pages.
 ///
@@ -66,7 +67,7 @@ extension DeclarativePopupNavigation on NavigatorState {
 
   /// Shows a dialog by creating and pushing a [DialogPage].
   ///
-  /// This method provides a declarative alternative to [showDialog] that works
+  /// This method provides a declarative alternative to `showDialog` that works
   /// with Navigator 2.0.
   ///
   /// Example:
@@ -112,7 +113,7 @@ extension DeclarativePopupNavigation on NavigatorState {
       barrierLabel:
           barrierLabel ??
           (barrierDismissible
-              ? MaterialLocalizations.of(context).modalBarrierDismissLabel
+              ? MaterialPopupContext(context).dialogBarrierLabel
               : null),
       useSafeArea: useSafeArea,
       themes: themes,
@@ -130,7 +131,7 @@ extension DeclarativePopupNavigation on NavigatorState {
 
   /// Shows a modal bottom sheet by creating and pushing a [ModalBottomSheetPage].
   ///
-  /// This method provides a declarative alternative to [showModalBottomSheet]
+  /// This method provides a declarative alternative to `showModalBottomSheet`
   /// that works with Navigator 2.0.
   ///
   /// Example:
@@ -182,28 +183,22 @@ extension DeclarativePopupNavigation on NavigatorState {
     PopInvokedWithResultCallback<T> onPopInvoked = _defaultOnPopInvoked,
     String? restorationId,
   }) {
+    final host = MaterialPopupContext(context);
     final page = ModalBottomSheetPage<T>(
       builder: builder,
       backgroundColor: backgroundColor,
       elevation: elevation,
       shape: shape,
       clipBehavior: clipBehavior,
-      barrierLabel:
-          barrierLabel ?? MaterialLocalizations.of(context).scrimLabel,
-      barrierOnTapHint:
-          barrierOnTapHint ??
-          MaterialLocalizations.of(
-            context,
-          ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
+      barrierLabel: barrierLabel ?? host.bottomSheetBarrierLabel,
+      barrierOnTapHint: barrierOnTapHint ?? host.bottomSheetBarrierOnTapHint,
       capturedThemes:
           capturedThemes ??
           InheritedTheme.capture(
             from: context,
             to: Navigator.of(context).context,
           ),
-      modalBarrierColor:
-          modalBarrierColor ??
-          Theme.of(context).bottomSheetTheme.modalBarrierColor,
+      modalBarrierColor: modalBarrierColor ?? host.bottomSheetBarrierColor,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       showDragHandle: showDragHandle,
@@ -278,7 +273,7 @@ extension DeclarativePopupNavigation on NavigatorState {
   /// Pushes a [CupertinoModalPopupPage] onto the navigator.
   ///
   /// This is a convenience method that creates and pushes a
-  /// [CupertinoModalPopupPage] in one step, similar to [showCupertinoModalPopup].
+  /// [CupertinoModalPopupPage] in one step, similar to `showCupertinoModalPopup`.
   ///
   /// Example:
   /// ```dart
@@ -296,7 +291,7 @@ extension DeclarativePopupNavigation on NavigatorState {
   Future<T?> pushCupertinoModalPopup<T>({
     required WidgetBuilder builder,
     String barrierLabel = 'Dismiss',
-    Color? barrierColor = kCupertinoModalBarrierColor,
+    Color? barrierColor = defaultCupertinoModalBarrierColor,
     bool barrierDismissible = true,
     bool semanticsDismissible = false,
     ImageFilter? filter,
@@ -329,7 +324,7 @@ extension DeclarativePopupNavigation on NavigatorState {
 
   /// Shows a Cupertino-style dialog by creating and pushing a [CupertinoDialogPage].
   ///
-  /// This method provides a declarative alternative to [showCupertinoDialog]
+  /// This method provides a declarative alternative to `showCupertinoDialog`
   /// that works with Navigator 2.0.
   ///
   /// Example:
@@ -499,7 +494,7 @@ extension DeclarativePopupBuilders on BuildContext {
       barrierLabel:
           barrierLabel ??
           (barrierDismissible
-              ? MaterialLocalizations.of(this).modalBarrierDismissLabel
+              ? MaterialPopupContext(this).dialogBarrierLabel
               : null),
       useSafeArea: useSafeArea,
       themes: themes,
@@ -548,23 +543,19 @@ extension DeclarativePopupBuilders on BuildContext {
     PopInvokedWithResultCallback<T> onPopInvoked = _defaultOnPopInvoked,
     String? restorationId,
   }) {
+    final host = MaterialPopupContext(this);
     return ModalBottomSheetPage<T>(
       builder: builder,
       backgroundColor: backgroundColor,
       elevation: elevation,
       shape: shape,
       clipBehavior: clipBehavior,
-      barrierLabel: barrierLabel ?? MaterialLocalizations.of(this).scrimLabel,
-      barrierOnTapHint:
-          barrierOnTapHint ??
-          MaterialLocalizations.of(this)
-              .scrimOnTapHint(MaterialLocalizations.of(this).bottomSheetLabel),
+      barrierLabel: barrierLabel ?? host.bottomSheetBarrierLabel,
+      barrierOnTapHint: barrierOnTapHint ?? host.bottomSheetBarrierOnTapHint,
       capturedThemes:
           capturedThemes ??
           InheritedTheme.capture(from: this, to: Navigator.of(this).context),
-      modalBarrierColor:
-          modalBarrierColor ??
-          Theme.of(this).bottomSheetTheme.modalBarrierColor,
+      modalBarrierColor: modalBarrierColor ?? host.bottomSheetBarrierColor,
       isDismissible: isDismissible,
       enableDrag: enableDrag,
       showDragHandle: showDragHandle,
@@ -633,7 +624,7 @@ extension DeclarativePopupBuilders on BuildContext {
   CupertinoModalPopupPage<T> createCupertinoModalPopupPage<T>({
     required WidgetBuilder builder,
     String barrierLabel = 'Dismiss',
-    Color? barrierColor = kCupertinoModalBarrierColor,
+    Color? barrierColor = defaultCupertinoModalBarrierColor,
     bool barrierDismissible = true,
     bool semanticsDismissible = false,
     ImageFilter? filter,

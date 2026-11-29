@@ -17,11 +17,10 @@
 ///
 library;
 
-import 'package:flutter/material.dart';
-
-import 'go_router/go_router_example.dart';
-import 'navigator_1/navigator_1_example.dart';
-import 'navigator_2/navigator_2_example.dart';
+import 'package:example/go_router/go_router_example.dart';
+import 'package:example/navigator_1/navigator_1_example.dart';
+import 'package:example/navigator_2/navigator_2_example.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   runApp(const RoutingSelectorApp());

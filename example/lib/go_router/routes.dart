@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:example/shared/popup_demo_widget.dart';
+import 'package:example/shared/result_display.dart';
 import 'package:flutter_declarative_popups/flutter_declarative_popups.dart';
-
-import '../shared/popup_demo_widget.dart';
-import '../shared/result_display.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
 GoRouter createRouter() {
   return GoRouter(

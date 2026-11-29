@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
-
-import '../shared/popup_demo_widget.dart';
-import '../shared/result_display.dart';
-import 'app_router_delegate.dart';
-import 'route_information_parser.dart';
+import 'package:example/navigator_2/app_router_delegate.dart';
+import 'package:example/navigator_2/route_information_parser.dart';
+import 'package:example/shared/popup_demo_widget.dart';
+import 'package:example/shared/result_display.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Navigator2Example extends StatefulWidget {
   const Navigator2Example({super.key});
